@@ -1,0 +1,362 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================
+// ENTREPRISES CLIENTES (white-label)
+// ============================================
+
+model Client {
+  id                String    @id @default(uuid())
+  name              String
+  slug              String    @unique
+  isDefault         Boolean   @default(false)
+  isActive          Boolean   @default(true)
+  expiresAt         DateTime?
+
+  // Branding
+  logoUrl           String?
+  faviconUrl        String?
+  primaryColor      String    @default("#2563EB")
+  secondaryColor    String    @default("#10B981")
+  accentColor       String    @default("#F59E0B")
+  backgroundColor   String    @default("#F9FAFB")
+  fontFamily        String    @default("Inter")
+  borderRadius      String    @default("12px")
+  customCSS         String?   @db.Text
+
+  // Textes
+  headerTitle       String    @default("Calculateur de Leasing Vélo Électrique")
+  headerSubtitle    String    @default("Estimez le coût pour votre entreprise")
+  catalogTitle      String    @default("Aperçu de notre catalogue")
+  welcomeMessage    String?   @db.Text
+  footerText        String?
+
+  // Affichage
+  showCatalog       Boolean   @default(true)
+  showAdvantages    Boolean   @default(true)
+  showComparison    Boolean   @default(true)
+  showPoweredBy     Boolean   @default(true)
+  showPdfExport     Boolean   @default(true)
+  showContactForm   Boolean   @default(false)
+
+  // Embed
+  allowedDomains    String[]  @default([])
+  allowEmbed        Boolean   @default(true)
+  contactEmail      String?
+  webhookUrl        String?
+
+  // Relations
+  calculatorConfig  CalculatorConfig?
+  clientBikes       ClientBike[]
+  clientServices    ClientService[]
+  clientAdvantages  ClientAdvantage[]
+  leads             Lead[]
+  analyticsEvents   AnalyticsEvent[]
+  sessions          AnalyticsSession[]
+
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@map("clients")
+}
+
+// ============================================
+// CONFIGURATION CALCULATEUR (1 par client)
+// ============================================
+
+model CalculatorConfig {
+  id                      String   @id @default(uuid())
+  clientId                String   @unique
+  client                  Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  leaseDurationMonths     Int      @default(36)
+  availableDurations      Int[]    @default([24, 36, 48])
+
+  tvaRate                 Float    @default(20.0)
+  socialChargesRate       Float    @default(45.0)
+  incomeTaxRate           Float    @default(30.0)
+
+  insuranceMonthlyRate    Float    @default(13.0)
+  insuranceIsFixed        Boolean  @default(true)
+  insurancePercentage     Float    @default(0.5)
+  insuranceMandatory      Boolean  @default(true)
+
+  minBikePrice            Float    @default(1500.0)
+  maxBikePrice            Float    @default(10000.0)
+  priceStep               Float    @default(100.0)
+
+  enableSalaryConversion  Boolean  @default(true)
+  enableTicketResto       Boolean  @default(true)
+  enableFMD               Boolean  @default(true)
+
+  fmdMaxMonthly           Float    @default(50.0)
+  fmdAnnualMax            Float    @default(600.0)
+  ticketRestoEmployerShare Float   @default(60.0)
+
+  defaultEmployerContribution Float @default(0.0)
+  maxEmployerContribution     Float @default(100.0)
+
+  residualValuePercent    Float    @default(10.0)
+  resaleMinPercent        Float    @default(35.0)
+  resaleMaxPercent        Float    @default(49.0)
+
+  classicMaintenanceYearly Float   @default(150.0)
+  classicInsuranceYearly   Float   @default(120.0)
+
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+
+  @@map("calculator_configs")
+}
+
+// ============================================
+// CATALOGUE VÉLOS
+// ============================================
+
+model BikeBrand {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  logoUrl     String?
+  isFrench    Boolean  @default(true)
+  website     String?
+  sortOrder   Int      @default(0)
+  isActive    Boolean  @default(true)
+  bikes       Bike[]
+  createdAt   DateTime @default(now())
+
+  @@map("bike_brands")
+}
+
+model BikeCategory {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  slug        String   @unique
+  icon        String?
+  description String?
+  sortOrder   Int      @default(0)
+  isActive    Boolean  @default(true)
+  bikes       Bike[]
+  createdAt   DateTime @default(now())
+
+  @@map("bike_categories")
+}
+
+model Bike {
+  id               String       @id @default(uuid())
+  name             String
+  slug             String       @unique
+  brandId          String
+  brand            BikeBrand    @relation(fields: [brandId], references: [id])
+  categoryId       String
+  category         BikeCategory @relation(fields: [categoryId], references: [id])
+  priceTTC         Float
+  priceHT          Float?
+  description      String?      @db.Text
+  shortDescription String?
+  motorBrand       String?
+  motorPower       Int?
+  batteryCapacity  Int?
+  range            Int?
+  weight           Float?
+  frameSize        String[]     @default([])
+  imageUrl         String?
+  imageUrls        String[]     @default([])
+  isActive         Boolean      @default(true)
+  isFeatured       Boolean      @default(false)
+  isNew            Boolean      @default(false)
+  sortOrder        Int          @default(0)
+  clientBikes      ClientBike[]
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  @@map("bikes")
+}
+
+model ClientBike {
+  id          String   @id @default(uuid())
+  clientId    String
+  client      Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  bikeId      String
+  bike        Bike     @relation(fields: [bikeId], references: [id], onDelete: Cascade)
+  customPrice Float?
+  isFeatured  Boolean  @default(false)
+  sortOrder   Int      @default(0)
+
+  @@unique([clientId, bikeId])
+  @@map("client_bikes")
+}
+
+// ============================================
+// SERVICES
+// ============================================
+
+model ServiceOption {
+  id              String          @id @default(uuid())
+  name            String
+  slug            String          @unique
+  description     String?
+  priceTTC        Float
+  priceType       String          @default("fixed")
+  percentageBase  Float?
+  icon            String?
+  isMandatory     Boolean         @default(false)
+  isActive        Boolean         @default(true)
+  sortOrder       Int             @default(0)
+  clientServices  ClientService[]
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  @@map("service_options")
+}
+
+model ClientService {
+  id              String        @id @default(uuid())
+  clientId        String
+  client          Client        @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  serviceId       String
+  service         ServiceOption @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  isEnabled       Boolean       @default(true)
+  isPreSelected   Boolean       @default(false)
+  customPrice     Float?
+
+  @@unique([clientId, serviceId])
+  @@map("client_services")
+}
+
+// ============================================
+// AVANTAGES
+// ============================================
+
+model ClientAdvantage {
+  id          String   @id @default(uuid())
+  clientId    String
+  client      Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  icon        String?
+  sortOrder   Int      @default(0)
+
+  @@map("client_advantages")
+}
+
+// ============================================
+// CRM — LEADS
+// ============================================
+
+model Lead {
+  id                String           @id @default(uuid())
+  clientId          String
+  client            Client           @relation(fields: [clientId], references: [id])
+  email             String
+  firstName         String?
+  lastName          String?
+  phone             String?
+  company           String?
+  jobTitle          String?
+  selectedBikeName  String?
+  selectedBikePrice Float?
+  financingMethod   String?
+  monthlyEstimate   Float?
+  totalSavings      Float?
+  simulationData    Json?
+  status            String           @default("new")
+  source            String           @default("simulator")
+  notes             String?          @db.Text
+  externalCrmId     String?
+  crmSyncedAt       DateTime?
+  interactions      LeadInteraction[]
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  @@index([clientId, status])
+  @@index([email])
+  @@map("leads")
+}
+
+model LeadInteraction {
+  id          String   @id @default(uuid())
+  leadId      String
+  lead        Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  type        String
+  description String?  @db.Text
+  metadata    Json?
+  createdAt   DateTime @default(now())
+
+  @@map("lead_interactions")
+}
+
+// ============================================
+// ANALYTICS
+// ============================================
+
+model AnalyticsSession {
+  id              String           @id @default(uuid())
+  clientId        String
+  client          Client           @relation(fields: [clientId], references: [id])
+  sessionToken    String           @unique
+  userAgent       String?
+  ipHash          String?
+  referrer        String?
+  isEmbed         Boolean          @default(false)
+  events          AnalyticsEvent[]
+  startedAt       DateTime         @default(now())
+  lastActivityAt  DateTime         @default(now())
+
+  @@index([clientId, startedAt])
+  @@map("analytics_sessions")
+}
+
+model AnalyticsEvent {
+  id              String            @id @default(uuid())
+  clientId        String
+  client          Client            @relation(fields: [clientId], references: [id])
+  sessionId       String?
+  session         AnalyticsSession? @relation(fields: [sessionId], references: [id])
+  eventType       String
+  eventData       Json?
+  page            String?
+  createdAt       DateTime          @default(now())
+
+  @@index([clientId, eventType, createdAt])
+  @@index([createdAt])
+  @@map("analytics_events")
+}
+
+// ============================================
+// UTILISATEURS ADMIN
+// ============================================
+
+model User {
+  id            String         @id @default(uuid())
+  email         String         @unique
+  passwordHash  String
+  firstName     String?
+  lastName      String?
+  role          String         @default("admin")
+  isActive      Boolean        @default(true)
+  avatarUrl     String?
+  lastLoginAt   DateTime?
+  refreshTokens RefreshToken[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token       String   @unique
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+
+  @@map("refresh_tokens")
+}

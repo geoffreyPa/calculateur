@@ -1,0 +1,42 @@
+{
+  "name": "velocalc-saas",
+  "version": "1.0.0",
+  "private": true,
+  "description": "VeloCalc — Calculateur de leasing vélo électrique SaaS white-label",
+  "author": "NaturaVélo",
+  "license": "UNLICENSED",
+  "workspaces": [
+    "packages/*",
+    "apps/*",
+    "api"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run dev:api\" \"npm run dev:web\" \"npm run dev:admin\"",
+    "dev:api": "npm run dev --workspace=api",
+    "dev:web": "npm run dev --workspace=apps/web",
+    "dev:admin": "npm run dev --workspace=apps/admin",
+    "build": "npm run build --workspaces",
+    "build:vercel": "cd api && npx prisma generate && cd .. && npm run build:api && npm run build:web && npm run build:admin && mkdir -p dist && cp -r apps/web/dist/. dist/ && mkdir -p dist/admin && cp -r apps/admin/dist/. dist/admin/",
+    "build:api": "npm run build --workspace=api",
+    "build:web": "npm run build --workspace=apps/web",
+    "build:admin": "npm run build --workspace=apps/admin",
+    "db:push": "npm run db:push --workspace=api",
+    "db:seed": "npm run db:seed --workspace=api",
+    "db:migrate": "npm run db:migrate --workspace=api",
+    "db:studio": "npm run db:studio --workspace=api",
+    "test": "npm run test --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "clean": "rm -rf node_modules apps/*/node_modules api/node_modules packages/*/node_modules"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2",
+    "typescript": "^5.4.0"
+  },
+  "engines": {
+    "node": ">=18.0.0",
+    "npm": ">=9.0.0"
+  },
+  "dependencies": {
+    "vercel": "^50.28.0"
+  }
+}
